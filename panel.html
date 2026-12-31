@@ -59,6 +59,10 @@ dialog{border:0;border-radius:22px;background:var(--bg);color:var(--ink);width:m
 .dia{display:grid;grid-template-columns:118px 1fr 1fr;gap:10px;align-items:center}
 @media(max-width:480px){.dia{grid-template-columns:1fr 1fr;margin-bottom:8px}.dia .ck{grid-column:1/-1}}
 .dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;background:var(--soft);border-radius:16px;padding:14px 16px}.dl dt{color:var(--mute)}.dl dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.seg .b[aria-pressed=true]{background:var(--brand);color:var(--onbrand)}
+.gan{background:var(--soft);border-radius:18px;padding:16px 18px;display:flex;flex-wrap:wrap;gap:10px 34px;align-items:end}.gan b{display:block;font-size:24px;font-weight:800;line-height:1.15}.gan .tot b{font-size:34px}.gan .neg b{color:var(--bad)}
+.bar{display:flex;align-items:flex-end;gap:3px;height:120px;border-bottom:1.5px solid var(--line);margin-top:12px}.bar i{flex:1;background:var(--brand);border-radius:4px 4px 0 0;min-height:0}
+.pro{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:8px 0}.pro i{display:block;height:100%;background:var(--brand)}
 .wa{background:var(--okbg);border-radius:4px 16px 16px 16px;padding:11px 14px;font-size:15px;overflow-wrap:anywhere}
 .error{background:var(--badbg);color:var(--bad);font-weight:600;border-radius:12px;padding:10px 14px}
 .giro{width:34px;height:34px;border:4px solid var(--line);border-top-color:var(--brand);border-radius:50%;animation:g 1s linear infinite;margin:40px auto}
@@ -80,8 +84,11 @@ var DS=["dom","lun","mar","mié","jue","vie","sáb"],DL=["domingo","lunes","mart
 var MS=["ene","feb","mar","abr","may","jun","jul","ago","set","oct","nov","dic"];
 var FR=[["todo","Cualquier hora"],["manana","Solo en la mañana"],["tarde","Solo en la tarde"]];
 var EST={"Confirmada":"","Atendida":"ok","Cancelada":"bad","No llegó":"bad"};
-var TB=[["agenda","Agenda"],["clientes","Clientes"],["espera","Espera"],["ajustes","Ajustes"]];
-var S=null,v="agenda",dia=null,q="",fil="todos",ocupado=false;
+var TB=[["agenda","Agenda"],["clientes","Clientes"],["espera","Espera"],["finanzas","Finanzas"],["ajustes","Ajustes"]];
+var MED=["SINPE Móvil","Efectivo","Tarjeta"],PER=[["hoy","Hoy"],["semana","7 días"],["mes","Este mes"],["anterior","Mes pasado"]],ESP={"Por verificar":"wait","Verificado":"ok","No llegó":"bad","Anulado":"bad"},TOPE=2000000;
+// Si la plataforma falla antes de responder, estas no se repiten solas: podrían quedar dos veces.
+var UNA=["ingreso","costo","fijo"];
+var per="mes",FI=null,S=null,v="agenda",dia=null,q="",fil="todos",ocupado=false;
 
 function E(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 function C(n){return"₡"+String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,".")}
@@ -110,7 +117,8 @@ function toast(t){var x=document.getElementById("toast");x.textContent=t;x.hidde
   if(dlg.open)dlg.appendChild(x);else document.body.appendChild(x)}
 function pedir(b){var c=new AbortController(),t=setTimeout(function(){c.abort()},20000);
   return fetch(API,{method:"POST",headers:{"Content-Type":"text/plain"},body:JSON.stringify(b),signal:c.signal}).then(function(r){
-    if(r.status===401||r.status===403)return{ok:false,error:"sesion"};return r.json()}).catch(function(){return{ok:false,error:"red",message:"No hay conexión. Revise si el cambio quedó guardado antes de repetirlo."}})
+    if(r.status===401||r.status===403)return{ok:false,error:"sesion"};
+    if(r.status>=500)return r.json().catch(function(){return UNA.indexOf(b.action)===-1?{ok:false,error:"reintentar",message:"BlueStep no respondió. Inténtelo de nuevo."}:{ok:false,error:"red",message:"BlueStep no respondió. Revise si quedó guardado antes de repetirlo."}});return r.json()}).catch(function(){return{ok:false,error:"red",message:"No hay conexión. Revise si el cambio quedó guardado antes de repetirlo."}})
     .then(function(r){clearTimeout(t);return r})}
 function insistir(b){var n=0;return(function otra(){return pedir(b).then(function(r){
   if(!r.ok&&r.error==="reintentar"&&++n<4)return new Promise(function(s){setTimeout(s,250*n+Math.random()*250)}).then(otra);return r})})()}
@@ -121,11 +129,17 @@ function puerta(){S=null;if(dlg.open)dlg.close();
   .then(function(r){return r.json()}).then(function(r){return r.data.session.currentUser}).catch(function(){return null}).then(function(u){
     app.innerHTML='<main><div class="puerta"><h2 tabindex="-1">'+(u?"Su usuario no puede ver este panel":"Panel del salón")+"</h2><p>"+(u?"Entró como "+E(u.displayName)+". Salga y entre con el usuario de la dueña.":"Entre con su usuario de BlueStep para ver la agenda y sus clientes.")+"</p>"+
     (u?'<a class="b" href="/shared/login/logout.jsp">Salir</a>':'<a class="b" href="/shared/login/login.jsp?desturl='+encodeURIComponent(location.pathname)+'">Iniciar sesión</a>')+"</div></main>"})}
-function cargar(callado){return pedir({action:"datos"}).then(function(r){
+function cargar(callado){return insistir({action:"datos"}).then(function(r){
   if(r.error==="sesion"){puerta();return false}
   if(!r.ok){if(S){if(!callado)toast(r.message);return false}
     app.innerHTML='<main><div class="puerta"><h2>No se pudo cargar</h2><p>'+E(r.message)+'</p><button class="b" data-a="recargar">Intentar de nuevo</button></div></main>';return false}
-  S=r.data;if(!dia)dia=S.hoy;document.title="Panel · "+S.salon;return true})}
+  S=r.data;if(!dia)dia=S.hoy;document.title="Panel · "+S.salon;return v==="finanzas"?traer().then(function(){return!!S}):true})}
+function traer(){var p=per;return insistir({action:"finanzas",periodo:p}).then(function(r){if(r.error==="sesion"){puerta();return}if(p===per)FI=r.ok?r.data:{error:r.message}})}
+function verFin(){FI=null;pintar();traer().then(function(){if(S&&v==="finanzas"&&!dlg.open)pintar()})}
+function falta(c){return c.estado==="Atendida"?Math.max(0,c.precio-c.cobrado):0}
+function etq(c){return falta(c)?'<span class="tag wait">Por cobrar</span>':'<span class="tag '+EST[c.estado]+'">'+E(c.estado)+"</span>"}
+function filaPago(p){return'<button class="it" data-a="pago" data-v="'+E(p.id)+'"><span><b>'+E(p.nombre||p.concepto)+'</b><br><span class="mu">'+fd(p.fecha)+", "+E(p.medio)+(p.nombre?", "+E(p.concepto):"")+(p.referencia?". Ref. "+E(p.referencia):"")+'</span></span><span style="text-align:right"><b>'+C(p.monto)+'</b><br><span class="tag '+ESP[p.estado]+'">'+E(p.estado)+"</span></span></button>"}
+function buscarPago(id){return por(S.pagos,id)||por(FI&&FI.pagos||[],id)}
 // Guarda y vuelve a leer todo, para que la pantalla muestre siempre lo que quedó en BlueStep.
 function hacer(b,aviso,luego){if(ocupado)return;ocupado=true;marcar();insistir(b).then(function(r){
   if(r.error==="sesion"){ocupado=false;puerta();return}
@@ -149,7 +163,7 @@ agenda:function(){
   function bloq(d){return S.bloqueos.filter(function(b){return b.fecha===d})}
   function rango(b){return b.desde&&b.hasta?hr(b.desde)+" a "+hr(b.hasta):"Todo el día"}
   var val=l.filter(vigente);
-  var filas=l.map(function(c){return[c.hora,'<button class="it" data-a="cita" data-v="'+E(c.id)+'"><span><b>'+hr(c.hora)+", "+E(c.nombre)+'</b><br><span class="mu">'+E(c.servicio)+'</span></span><span class="tag '+EST[c.estado]+'">'+E(c.estado)+"</span></button>"]})
+  var filas=l.map(function(c){return[c.hora,'<button class="it" data-a="cita" data-v="'+E(c.id)+'"><span><b>'+hr(c.hora)+", "+E(c.nombre)+'</b><br><span class="mu">'+E(c.servicio)+"</span></span>"+etq(c)+"</button>"]})
     .concat(ofertas(dia).map(function(e){return[e.hora,'<button class="it" data-a="tab" data-v="espera"><span><b>'+hr(e.hora)+", "+E(e.nombre)+'</b><br><span class="mu">'+E(e.servicio)+'</span></span><span class="tag wait">Se le avisó</span></button>']}))
     .concat(bloq(dia).map(function(b){return[b.desde||"00:00",'<button class="it" data-a="bloqueo" data-v="'+E(b.id)+'"><span><b>'+rango(b)+'</b><br><span class="mu">'+E(b.motivo||"Bloqueado")+'</span></span><span class="tag">Bloqueado</span></button>']}))
     .sort(function(x,y){return x[0].localeCompare(y[0])}).map(function(x){return x[1]}).join("");
@@ -173,8 +187,24 @@ espera:function(){var u="",l=S.espera.slice().sort(function(a,b){return a.fecha.
     '<span class="row">'+(av?'<button class="b" data-g data-a="aceptar" data-v="'+E(e.id)+'">Aceptó</button><button class="b g" data-a="mensaje" data-v="'+E(e.id)+'">Ver mensaje</button><button class="b g" data-g data-a="pasar" data-v="'+E(e.id)+'">No lo quiso</button>':
     (e.libres.length?'<button class="b" data-a="avisar" data-v="'+E(e.id)+'">Avisar</button>':"")+'<button class="b g" data-g data-a="pasar" data-v="'+E(e.id)+'">Quitar</button>')+"</span></div>"}).join("")||'<p style="padding:18px 0">Nadie está esperando campo.</p>')},
 
+finanzas:function(){var top='<div class="row sp"><h2 tabindex="-1">Finanzas</h2><div class="row"><button class="b g" data-a="costo">Agregar costo</button><button class="b" data-a="ingreso">Otro ingreso</button></div></div><div class="seg" role="group" aria-label="Período">'+PER.map(function(p){return'<button class="b g" data-a="periodo" data-v="'+p[0]+'" aria-pressed="'+(p[0]===per)+'">'+p[1]+"</button>"}).join("")+"</div>";
+  if(!FI)return top+'<div class="giro" role="status" aria-label="Cargando"></div>';
+  if(FI.error)return top+"<p>"+E(FI.error)+'</p><button class="b" data-a="periodo" data-v="'+per+'" style="margin-top:12px">Intentar de nuevo</button>';
+  var rev=S.pagos.filter(function(p){return p.estado==="Por verificar"}).sort(function(a,b){return a.fecha.localeCompare(b.fecha)}),deb=S.citas.filter(falta).sort(function(a,b){return b.fecha.localeCompare(a.fecha)});
+  var mx=Math.max.apply(null,FI.dias.map(function(d){return d.ingreso})),mov=FI.pagos.slice().sort(function(a,b){return b.fecha.localeCompare(a.fecha)}),pc=Math.min(100,FI.sinpeMes/TOPE*100);
+  function n(t,x,c){return'<div class="'+(c||"")+'"><b>'+(x<0?"−":"")+C(Math.abs(x))+"</b>"+t+"</div>"}
+  return top+'<p class="mu" style="margin-bottom:8px">'+(FI.desde===FI.hasta?May(fl(FI.desde)):"Del "+fd(FI.desde)+" al "+fd(FI.hasta))+'</p><div class="gan">'+n("Ganancia para usted",FI.ganancia,"tot"+(FI.ganancia<0?" neg":""))+n("Ingresos",FI.ingresos)+n("Costos",FI.variables)+n("Parte de costos fijos",FI.fijos)+"</div>"+
+  (rev.length?'<h3 style="margin-top:26px">SINPE por revisar</h3><p class="mu">No cuentan como ingreso hasta que usted los vea en su banco.</p>'+rev.map(filaPago).join(""):"")+
+  (deb.length?'<h3 style="margin-top:26px">Citas por cobrar</h3>'+deb.map(function(c){return'<button class="it" data-a="cobrar" data-v="'+E(c.id)+'"><span><b>'+E(c.nombre)+'</b><br><span class="mu">'+fd(c.fecha)+", "+E(c.servicio)+"</span></span><b>"+C(falta(c))+"</b></button>"}).join(""):"")+
+  '<div class="two"><div><h3>Ingresos por forma de pago</h3>'+FI.medios.map(function(m){return'<div class="it"><span>'+E(m.medio)+"</span><b>"+C(m.monto)+"</b></div>"}).join("")+
+  (FI.dias.length>1&&mx>0?'<h3 style="margin-top:26px">Ingresos por día</h3><div class="bar" role="img" aria-label="Ingresos por día. El día más alto fue de '+C(mx)+'.">'+FI.dias.map(function(d){return'<i title="'+fd(d.fecha)+": "+C(d.ingreso)+'" style="height:'+d.ingreso/mx*100+'%"></i>'}).join("")+'</div><div class="row sp mu"><span>'+fd(FI.desde)+"</span><span>Más alto: "+C(mx)+"</span><span>"+fd(FI.hasta)+"</span></div>":"")+
+  '<h3 style="margin-top:26px">SINPE recibido este mes</h3><div class="pro"><i style="width:'+pc+'%"></i></div><p class="mu">'+C(FI.sinpeMes)+" de "+C(TOPE)+". Sobre ese monto mensual, su banco le puede cobrar comisión.</p></div>"+
+  '<div><div class="row sp"><h3>Costos</h3><button class="lk" data-a="costo">Agregar</button></div>'+(FI.costos.slice().sort(function(a,b){return b.fecha.localeCompare(a.fecha)}).map(function(c){return'<button class="it" data-a="verCosto" data-v="'+E(c.id)+'"><span>'+E(c.concepto)+'<br><span class="mu">'+fd(c.fecha)+"</span></span><b>"+C(c.monto)+"</b></button>"}).join("")||'<p class="mu">Sin costos en este período.</p>')+
+  '<div class="row sp" style="margin-top:26px"><h3>Costos fijos del mes</h3><button class="lk" data-a="fijo">Agregar</button></div><p class="mu">Se reparten entre los días que abre el salón.</p>'+(FI.listaFijos.map(function(f){var x="<span>"+E(f.concepto)+'<br><span class="mu">'+C(f.parte)+" en este período"+(f.hasta?". Contó hasta el "+fd(f.hasta):"")+"</span></span><b>"+C(f.monto)+"</b>";return f.activo?'<button class="it" data-a="fijo" data-v="'+E(f.id)+'">'+x+"</button>":'<div class="it">'+x+"</div>"}).join("")||'<p class="mu">Agregue el alquiler, la luz o el internet.</p>')+"</div></div>"+
+  '<h3 style="margin-top:26px">Pagos del período</h3>'+(mov.map(filaPago).join("")||'<p class="mu">Todavía no hay pagos.</p>')},
+
 ajustes:function(){var N=["Lunes","Martes","Miércoles","Jueves","Viernes","Sábado","Domingo"];
-  return'<h2 tabindex="-1">Ajustes del salón</h2><div class="two"><form class="f" data-f="ajustes" id="faj"><label>Nombre del salón<input name="nombre" required maxlength="80" value="'+E(S.salon)+'"></label><label>Ubicación<input name="ubicacion" maxlength="120" value="'+E(S.ubicacion)+'"></label><h3>Horario</h3>'+
+  return'<h2 tabindex="-1">Ajustes del salón</h2><div class="two"><form class="f" data-f="ajustes" id="faj"><label>Nombre del salón<input name="nombre" required maxlength="80" value="'+E(S.salon)+'"></label><label>Ubicación<input name="ubicacion" maxlength="120" value="'+E(S.ubicacion)+'"></label><h3>SINPE Móvil</h3><div class="pair"><label>Número<input name="sinpeNumero" type="tel" value="'+E(tel(S.sinpe.numero))+'" placeholder="8 dígitos"></label><label>A nombre de<input name="sinpeTitular" maxlength="80" value="'+E(S.sinpe.titular)+'"></label></div><h3>Horario</h3>'+
   N.map(function(n,i){var h=S.horarios[i].split("-").map(function(x){return x.trim()}),ab=h.length===2;
     return'<div class="dia"><label class="ck"><input type="checkbox" name="a'+i+'" data-abre="'+i+'" '+(ab?"checked":"")+">"+n+'</label><input type="time" name="d'+i+'" aria-label="'+n+', abre" value="'+(ab?h[0]:"09:00")+'" '+(ab?"":"disabled")+'><input type="time" name="h'+i+'" aria-label="'+n+', cierra" value="'+(ab?h[1]:"18:00")+'" '+(ab?"":"disabled")+"></div>"}).join("")+
   '<label>Feriados en que cierra<input name="feriados" value="'+E(S.feriados)+'" placeholder="01-01, 05-01, 12-25"></label><p class="mu">Escriba mes y día. Por ejemplo, 12-25 es el 25 de diciembre.</p><div class="pair"><label>Minutos entre horas<input name="intervalo" type="number" min="10" max="120" required value="'+S.intervalo+'"></label><label>Días para agendar<input name="dias" type="number" min="1" max="90" required value="'+S.dias+'"></label></div><div><button class="b" data-g>Guardar ajustes</button></div></form>'+
@@ -210,14 +240,15 @@ function mensaje(e){return"Hola "+primer(e.nombre)+", se liberó un campo en "+S
 
 var A={
   recargar:function(){cargar().then(function(si){if(si){pintar();toast("Actualizado")}})},cerrar:function(){dlg.close()},
-  tab:function(x){v=x;pintar(true)},dia:function(x){dia=x;pintar()},ad:function(x){dia=+x?mas(dia,+x):S.hoy;pintar()},
+  tab:function(x){v=x;if(x==="finanzas"){verFin();scrollTo(0,0);app.querySelector("h2").focus({preventScroll:true})}else pintar(true)},dia:function(x){dia=x;pintar()},ad:function(x){dia=+x?mas(dia,+x):S.hoy;pintar()},
   nueva:function(){abrir('<form class="f" data-f="nueva"><h2>Nueva cita</h2>'+quien()+serv()+'<div class="pair">'+fdia(dia)+'<label>Hora<select name="hora" required></select></label></div>'+pie("Guardar cita")+"</form>");horas()},
   mover:function(id){var c=por(S.citas,id);abrir('<form class="f" data-f="mover"><h2>Reprogramar cita</h2><p>'+E(c.nombre)+", "+E(c.servicio)+'</p><input type="hidden" name="cita" value="'+E(id)+'"><div class="pair">'+fdia(c.fecha)+'<label>Hora<select name="hora" required></select></label></div>'+pie("Guardar nueva hora")+"</form>");horas()},
-  cita:function(id){var c=por(S.citas,id),k=S.clientes.filter(function(x){return x.telefono===c.telefono})[0],em=empezo(c),co=c.estado==="Confirmada";
-    abrir('<div class="f"><div class="row sp"><h2>'+E(c.nombre)+'</h2><span class="tag '+EST[c.estado]+'">'+E(c.estado)+'</span></div><dl class="dl"><dt>Teléfono</dt><dd>'+E(tel(c.telefono))+"</dd><dt>Servicio</dt><dd>"+E(c.servicio)+"</dd><dt>Cuándo</dt><dd>"+fl(c.fecha)+", "+hr(c.hora)+"</dd><dt>Precio</dt><dd>"+C(c.precio)+"</dd></dl>"+(k&&k.preferencias?"<p><b>Preferencias:</b> "+E(k.preferencias)+"</p>":"")+ERR+
-    (co&&em?'<div class="row"><button class="b" data-g data-a="estado" data-v="'+E(id)+'|Atendida">Marcar atendida</button><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|No llegó">No llegó</button></div>':"")+
+  cita:function(id){var c=por(S.citas,id),k=S.clientes.filter(function(x){return x.telefono===c.telefono})[0],em=empezo(c),co=c.estado==="Confirmada",fa=falta(c),pg=S.pagos.filter(function(p){return p.cita===id});
+    abrir('<div class="f"><div class="row sp"><h2>'+E(c.nombre)+"</h2>"+etq(c)+'</div><dl class="dl"><dt>Teléfono</dt><dd>'+E(tel(c.telefono))+"</dd><dt>Servicio</dt><dd>"+E(c.servicio)+"</dd><dt>Cuándo</dt><dd>"+fl(c.fecha)+", "+hr(c.hora)+"</dd><dt>Precio</dt><dd>"+C(c.precio)+"</dd>"+(c.cobrado?"<dt>Cobrado</dt><dd>"+C(c.cobrado)+"</dd>":"")+(fa&&c.cobrado?"<dt>Falta</dt><dd>"+C(fa)+"</dd>":"")+"</dl>"+(pg.length?"<div>"+pg.map(filaPago).join("")+"</div>":"")+(k&&k.preferencias?"<p><b>Preferencias:</b> "+E(k.preferencias)+"</p>":"")+ERR+
+    (fa?'<div><button class="b" data-a="cobrar" data-v="'+E(id)+'">Cobrar '+C(fa)+"</button></div>":"")+
+    (co&&em?'<div class="row"><button class="b" data-a="cobrar" data-v="'+E(id)+'">Cobrar</button><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|Atendida">Atendida, cobrar después</button><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|No llegó">No llegó</button></div>':"")+
     (co?'<div class="row"><button class="b g" data-a="mover" data-v="'+E(id)+'">Reprogramar</button><button class="b r" data-a="preguntar" data-v="'+E(id)+'">Cancelar cita</button></div>':"")+
-    (!co&&c.estado!=="Cancelada"?'<div><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|Confirmada">Corregir: volver a confirmada</button></div>':"")+
+    (!co&&c.estado!=="Cancelada"&&!c.cobrado?'<div><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|Confirmada">Corregir: volver a confirmada</button></div>':"")+
     '<div class="row">'+(k?'<button class="b g" data-a="cliente" data-v="'+E(k.id)+'">Ver cliente</button>':"")+CX+"</div></div>")},
   preguntar:function(id){var c=por(S.citas,id);abrir('<div class="f"><h2>¿Cancelar esta cita?</h2><p>'+E(c.nombre)+", "+fl(c.fecha)+", "+hr(c.hora)+'. El campo queda libre. El sistema no le avisa al cliente: escríbale usted.</p>'+ERR+'<div class="row"><button class="b r" data-g data-a="estado" data-v="'+E(id)+'|Cancelada">Sí, cancelar</button><button class="b g" data-a="cita" data-v="'+E(id)+'">No</button></div></div>')},
   estado:function(x){var a=x.split("|"),c=por(S.citas,a[0]);hacer({action:"estadoCita",id:a[0],estado:a[1]},{"Cancelada":"Cita cancelada","Atendida":"Cita atendida","No llegó":"Marcada como no llegó","Confirmada":"Cita confirmada de nuevo"}[a[1]],function(){
@@ -234,9 +265,26 @@ var A={
     abrir('<form class="f" data-f="cliente"><h2>'+(id?E(c.nombre):"Agregar cliente")+'</h2><input type="hidden" name="id" value="'+E(id||"")+'">'+(id?"<p>"+(l[0]?"Última vez: <b>"+fl(l[0].fecha)+"</b>, "+E(l[0].servicio):"Todavía no tiene visitas.")+(p?"<br>Próxima cita: <b>"+fl(p.fecha)+", "+hr(p.hora)+"</b>":"")+"</p>":"")+
     '<label>Nombre<input name="nombre" required maxlength="80" value="'+E(c.nombre)+'"></label><label>Teléfono<input name="telefono" type="tel" required value="'+E(tel(c.telefono))+'"></label><label>Preferencias<textarea name="preferencias" maxlength="1000" placeholder="Forma, largo, colores favoritos">'+E(c.preferencias)+'</textarea></label><p class="mu">No anote datos de salud.</p><label class="ck"><input type="checkbox" name="avisos" '+(c.avisos?"checked":"")+'>Autorizó recordatorios por WhatsApp</label><label class="ck"><input type="checkbox" name="promos" '+(c.promos?"checked":"")+">Autorizó promociones</label>"+pie("Guardar")+
     (l.length?"<div><h3>Visitas</h3>"+l.slice(0,8).map(function(x){return'<div class="it"><span>'+fd(x.fecha)+", "+E(x.servicio)+"</span><b>"+C(x.precio)+"</b></div>"}).join("")+"</div>":"")+"</form>")},
+  periodo:function(x){per=x;verFin()},
+  cobrar:function(id){var c=por(S.citas,id),fa=Math.max(0,c.precio-c.cobrado);abrir('<form class="f" data-f="cobrar"><h2>Cobrar a '+E(primer(c.nombre))+"</h2><p>"+E(c.servicio)+", "+fl(c.fecha)+(c.cobrado?". Ya pagó "+C(c.cobrado)+".":"")+'</p><input type="hidden" name="id" value="'+E(id)+'"><div class="pair"><label>Precio final<input name="precio" type="number" min="1" step="1" required value="'+c.precio+'" data-pre="'+c.cobrado+'"></label><label>Recibe ahora<input name="monto" type="number" min="1" step="1" required value="'+fa+'"></label></div><p class="mu">Si recibe menos, el resto queda por cobrar.</p>'+medios()+fpago(c.fecha)+pie("Guardar cobro")+"</form>")},
+  ingreso:function(){abrir('<form class="f" data-f="ingreso"><h2>Otro ingreso</h2><label>Concepto<input name="concepto" required minlength="2" maxlength="80" placeholder="Venta de esmalte"></label><label>Monto en colones<input name="monto" type="number" min="1" step="1" required></label>'+medios()+fpago("")+pie("Guardar")+"</form>")},
+  pago:function(id){var p=buscarPago(id),rv=p.estado==="Por verificar",vi=rv||p.estado==="Verificado";
+    abrir('<form class="f" data-f="pago"><div class="row sp"><h2>'+E(p.nombre||p.concepto)+'</h2><span class="tag '+ESP[p.estado]+'">'+E(p.estado)+'</span></div><input type="hidden" name="id" value="'+E(id)+'"><dl class="dl"><dt>Monto</dt><dd>'+C(p.monto)+"</dd><dt>Forma de pago</dt><dd>"+E(p.medio)+"</dd><dt>Fecha</dt><dd>"+fl(p.fecha)+"</dd><dt>Por</dt><dd>"+E(p.concepto)+"</dd>"+(p.referencia?"<dt>Referencia</dt><dd>"+E(p.referencia)+"</dd>":"")+"</dl>"+
+    (rv?'<p>Búsquelo en su banco. Una captura de pantalla no confirma el pago.</p><label>Monto que llegó<input name="monto" type="number" min="1" step="1" required value="'+p.monto+'"></label>':"")+ERR+
+    '<div class="row">'+(rv?'<button class="b" data-g>Sí llegó</button><button type="button" class="b g" data-g data-a="noLlego" data-v="'+E(id)+'">No llegó</button>':"")+(vi?'<button type="button" class="b r" data-g data-a="anular" data-v="'+E(id)+'">Anular pago</button>':"")+CX+"</div></form>")},
+  noLlego:function(id){hacer({action:"pago",id:id,paso:"noLlego"},"Marcado como no llegó")},
+  anular:function(id){var p=buscarPago(id);abrir('<div class="f"><h2>¿Anular este pago?</h2><p>'+E(p.nombre||p.concepto)+", "+C(p.monto)+", "+E(p.medio)+". Deja de contar en sus ingresos"+(p.cita?" y la cita queda por cobrar":"")+".</p>"+ERR+'<div class="row"><button class="b r" data-g data-a="anularSi" data-v="'+E(id)+'">Sí, anular</button>'+CX+"</div></div>")},
+  anularSi:function(id){hacer({action:"pago",id:id,paso:"anular"},"Pago anulado")},
+  costo:function(){abrir('<form class="f" data-f="costo"><h2>Agregar costo</h2><label>Concepto<input name="concepto" required minlength="2" maxlength="80" placeholder="Esmaltes, algodón, transporte"></label><div class="pair"><label>Monto en colones<input name="monto" type="number" min="1" step="1" required></label>'+fpago("")+"</div>"+pie("Guardar")+"</form>")},
+  verCosto:function(id){var c=por(FI.costos,id);abrir('<div class="f"><h2>'+E(c.concepto)+"</h2><p>"+May(fl(c.fecha))+", "+C(c.monto)+'. Si tiene un error, quítelo y agréguelo de nuevo.</p>'+ERR+'<div class="row"><button class="b r" data-g data-a="quitarCosto" data-v="'+E(id)+'">Quitar costo</button>'+CX+"</div></div>")},
+  quitarCosto:function(id){hacer({action:"quitarCosto",id:id},"Costo quitado")},
+  fijo:function(id){var f=id?por(FI.listaFijos,id):{concepto:"",monto:""};abrir('<form class="f" data-f="fijo"><h2>'+(id?"Editar":"Agregar")+' costo fijo</h2><input type="hidden" name="id" value="'+E(id||"")+'"><label>Concepto<input name="concepto" required minlength="2" maxlength="80" placeholder="Alquiler" value="'+E(f.concepto)+'"></label><label>Monto por mes, en colones<input name="monto" type="number" min="1" step="1" required value="'+f.monto+'"></label><p class="mu">'+(id?"Un monto nuevo vale desde este mes. Los meses anteriores no cambian.":"Cuenta desde este mes.")+"</p>"+pie("Guardar")+(id?'<div><button type="button" class="b r" data-g data-a="quitarFijo" data-v="'+E(id)+'">Quitar</button><p class="mu" style="margin-top:6px">Si ya contó en meses anteriores, deja de contar al terminar este mes. Si es nuevo, se borra.</p></div>':"")+"</form>")},
+  quitarFijo:function(id){hacer({action:"quitarFijo",id:id},"Costo fijo quitado")},
   servicio:function(id){var s=id?por(S.servicios,id):{nombre:"",duracion:60,precio:"",activo:true};
     abrir('<form class="f" data-f="servicio"><h2>'+(id?"Editar":"Agregar")+' servicio</h2><input type="hidden" name="id" value="'+E(id||"")+'"><label>Nombre<input name="nombre" required maxlength="80" value="'+E(s.nombre)+'"></label><div class="pair"><label>Precio en colones<input name="precio" type="number" min="1" step="1" required value="'+s.precio+'"></label><label>Duración en minutos<input name="duracion" type="number" min="10" max="480" step="5" required value="'+s.duracion+'"></label></div><label class="ck"><input type="checkbox" name="activo" '+(s.activo?"checked":"")+'>Mostrar a los clientes</label><p class="mu">Las citas ya agendadas conservan su precio y duración.</p>'+pie("Guardar")+"</form>")}
 };
+function medios(){return'<label>Forma de pago<select name="medio" data-medio>'+opt(MED.map(function(m){return[m,m]}))+'</select></label><div class="f" data-sinpe><p>'+(S.sinpe.numero?"SINPE al <b>"+E(tel(S.sinpe.numero))+"</b>"+(S.sinpe.titular?", a nombre de <b>"+E(S.sinpe.titular)+"</b>":""):"Anote su número SINPE en Ajustes para verlo aquí.")+'</p><label>Referencia, si la tiene<input name="referencia" maxlength="40" autocomplete="off"></label><p class="mu">Queda por revisar hasta que usted confirme que llegó a su banco.</p></div>'}
+function fpago(min){return'<label>Fecha<input name="fecha" type="date" required '+(min?'min="'+min+'" ':"")+'max="'+S.hoy+'" value="'+S.hoy+'"></label>'}
 function persona(f,b){var m=/^(.*), (\d{4}-\d{4})$/.exec(f.nombre.value.trim());b.nombre=m?m[1]:f.nombre.value.trim();b.telefono=digitos(f.telefono.value);return b}
 var F={
   nueva:function(f){if(!f.hora.value)return fallo("Elija un día con campo libre.");var d=f.fecha.value;hacer(persona(f,{action:"crearCita",servicio:f.servicio.value,fecha:d,hora:f.hora.value}),"Cita guardada",function(){dia=d;pintar()})},
@@ -246,17 +294,25 @@ var F={
   esperar:function(f){hacer(persona(f,{action:"esperar",servicio:f.servicio.value,fecha:f.fecha.value,franja:f.franja.value,avisos:f.avisos.checked}),"Agregada a la lista de espera")},
   avisar:function(f){var id=f.id.value;hacer({action:"avisar",id:id,hora:f.hora.value},"Campo guardado por 30 minutos",function(){if(por(S.espera,id))A.mensaje(id)})},
   cliente:function(f){hacer({action:"cliente",id:f.id.value,nombre:f.nombre.value,telefono:f.telefono.value,preferencias:f.preferencias.value,avisos:f.avisos.checked,promos:f.promos.checked},"Cliente guardado")},
+  cobrar:function(f){var s=f.medio.value===MED[0];hacer({action:"cobrar",id:f.id.value,precio:+f.precio.value,monto:+f.monto.value,medio:f.medio.value,referencia:f.referencia.value,fecha:f.fecha.value},s?"Cobro guardado. Confírmelo cuando llegue a su banco.":"Cobro guardado")},
+  ingreso:function(f){hacer({action:"ingreso",concepto:f.concepto.value,monto:+f.monto.value,medio:f.medio.value,referencia:f.referencia.value,fecha:f.fecha.value},"Ingreso guardado")},
+  pago:function(f){if(f.monto)hacer({action:"pago",id:f.id.value,paso:"confirmar",monto:+f.monto.value},"Pago confirmado")},
+  costo:function(f){hacer({action:"costo",concepto:f.concepto.value,monto:+f.monto.value,fecha:f.fecha.value},"Costo guardado")},
+  fijo:function(f){hacer({action:"fijo",id:f.id.value,concepto:f.concepto.value,monto:+f.monto.value},"Costo fijo guardado")},
   servicio:function(f){hacer({action:"servicio",id:f.id.value,nombre:f.nombre.value,precio:+f.precio.value,duracion:+f.duracion.value,activo:f.activo.checked},"Servicio guardado")},
-  ajustes:function(f){hacer({action:"ajustes",nombre:f.nombre.value,ubicacion:f.ubicacion.value,feriados:f.feriados.value,intervalo:+f.intervalo.value,dias:+f.dias.value,
+  ajustes:function(f){hacer({action:"ajustes",nombre:f.nombre.value,ubicacion:f.ubicacion.value,sinpeNumero:f.sinpeNumero.value,sinpeTitular:f.sinpeTitular.value,feriados:f.feriados.value,intervalo:+f.intervalo.value,dias:+f.dias.value,
     horarios:[0,1,2,3,4,5,6].map(function(i){return f["a"+i].checked?f["d"+i].value+"-"+f["h"+i].value:""})},"Ajustes guardados")}
 };
 document.addEventListener("click",function(e){var t=e.target.closest("[data-a]");if(t&&!t.disabled&&!ocupado)A[t.dataset.a](t.dataset.v)});
 document.addEventListener("submit",function(e){var f=e.target.dataset.f;if(f){e.preventDefault();var x=dlg.open&&dlg.querySelector(".error");if(x)x.hidden=true;F[f](e.target.elements)}});
 document.addEventListener("input",function(e){var t=e.target;
   if(t.id==="q"||t.id==="fil"){if(t.id==="q")q=t.value;else fil=t.value;document.getElementById("lista").innerHTML=lista();return}
+  // Al cambiar el precio final, lo que recibe se ajusta a lo que falta.
+  if(t.dataset.pre!=null)t.form.monto.value=Math.max(0,t.value-t.dataset.pre)||"";
   // Al escoger un cliente de la lista se llena su teléfono.
   if(t.name==="nombre"&&t.list){var m=/^(.*), (\d{4}-\d{4})$/.exec(t.value);if(m){t.form.telefono.value=m[2];t.value=m[1]}}});
 document.addEventListener("change",function(e){var t=e.target;if(t.dataset.h!=null)horas();if(t.id==="ira"&&t.value){dia=t.value;pintar()}
+  if(t.dataset.medio!=null)dlg.querySelector("[data-sinpe]").hidden=t.value!==MED[0];
   if(t.dataset.abre!=null){t.form["d"+t.dataset.abre].disabled=t.form["h"+t.dataset.abre].disabled=!t.checked}
   if(t.dataset.todo!=null){t.form.desde.disabled=t.form.hasta.disabled=t.checked}});
 // Se actualiza solo cada minuto, sin interrumpir lo que se esté escribiendo.
