@@ -152,7 +152,7 @@ agenda:function(){
     .concat(ofertas(dia).map(function(e){return[e.hora,'<button class="it" data-a="tab" data-v="espera"><span><b>'+hr(e.hora)+", "+E(e.nombre)+'</b><br><span class="mu">'+E(e.servicio)+'</span></span><span class="tag wait">Se le avisó</span></button>']}))
     .concat(bloq(dia).map(function(b){return[b.desde||"00:00",'<button class="it" data-a="bloqueo" data-v="'+E(b.id)+'"><span><b>'+rango(b)+'</b><br><span class="mu">'+E(b.motivo||"Bloqueado")+'</span></span><span class="tag">Bloqueado</span></button>']}))
     .sort(function(x,y){return x[0].localeCompare(y[0])}).map(function(x){return x[1]}).join("");
-  return'<div class="row sp"><h2 tabindex="-1">'+May(fl(dia))+(dia===S.hoy?", hoy":"")+'</h2><div class="row"><button class="b g" data-a="ad" data-v="-1" aria-label="Día anterior">←</button><button class="b g" data-a="ad" data-v="0">Hoy</button><button class="b g" data-a="ad" data-v="1" aria-label="Día siguiente">→</button><button class="b g" data-a="bloquear">Bloquear horas</button><button class="b" data-a="nueva">Nueva cita</button></div></div>'+
+  return'<div class="row sp"><h2 tabindex="-1">'+May(fl(dia))+(dia===S.hoy?", hoy":"")+'</h2><div class="row"><button class="b g" data-a="ad" data-v="-1" aria-label="Día anterior">←</button><button class="b g" data-a="ad" data-v="0">Hoy</button><button class="b g" data-a="ad" data-v="1" aria-label="Día siguiente">→</button><input type="date" id="ira" style="width:150px" aria-label="Ir a un día" value="'+dia+'"><button class="b g" data-a="bloquear">Bloquear horas</button><button class="b" data-a="nueva">Nueva cita</button></div></div>'+
   '<div class="nums"><div><b>'+val.length+"</b>"+(val.length===1?"cita":"citas")+"</div><div><b>"+esperan(dia)+"</b>en espera</div><div><b>"+C(val.reduce(function(t,c){return t+c.precio},0))+"</b>valor del día</div></div>"+
   '<div class="ag" style="grid-template-columns:46px repeat('+sem.length+',minmax(0,1fr))"><b></b>'+sem.map(function(d){return'<button class="dd" data-a="dia" data-v="'+d+'" aria-pressed="'+(d===dia)+'">'+DS[D(d).getDay()]+" "+D(d).getDate()+(d===S.hoy?", hoy":"")+"</button>"}).join("")+
   '<div class="ax" style="height:'+alto+'px">'+Array.from({length:(z-a)/60},function(_,i){return'<span style="top:'+i*68+'px">'+hr(H(a+i*60)).replace(/:00| /g,"").replace(/\./g,"")+"</span>"}).join("")+"</div>"+
@@ -255,7 +255,7 @@ document.addEventListener("input",function(e){var t=e.target;
   if(t.id==="q"||t.id==="fil"){if(t.id==="q")q=t.value;else fil=t.value;document.getElementById("lista").innerHTML=lista();return}
   // Al escoger un cliente de la lista se llena su teléfono.
   if(t.name==="nombre"&&t.list){var m=/^(.*), (\d{4}-\d{4})$/.exec(t.value);if(m){t.form.telefono.value=m[2];t.value=m[1]}}});
-document.addEventListener("change",function(e){var t=e.target;if(t.dataset.h!=null)horas();
+document.addEventListener("change",function(e){var t=e.target;if(t.dataset.h!=null)horas();if(t.id==="ira"&&t.value){dia=t.value;pintar()}
   if(t.dataset.abre!=null){t.form["d"+t.dataset.abre].disabled=t.form["h"+t.dataset.abre].disabled=!t.checked}
   if(t.dataset.todo!=null){t.form.desde.disabled=t.form.hasta.disabled=t.checked}});
 // Se actualiza solo cada minuto, sin interrumpir lo que se esté escribiendo.
