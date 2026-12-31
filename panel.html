@@ -20,7 +20,7 @@ button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}h2:focus{outline:none}
 .aviso{background:#2a0f24;color:#fff;font-size:14px;text-align:center;padding:8px 16px}
 .top{background:var(--field);color:#fff;padding:12px max(16px,3vw);display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between}
-.top h1{font-size:20px;font-weight:800}.top a,.top button{color:#fff}
+.top h1{font-size:20px;font-weight:800}.top a,.top button{color:#fff}@media(max-width:480px){.top h1{flex:1 1 0}.top .row{gap:4px 12px}}
 main{max-width:1240px;margin:0 auto;padding:4px max(16px,2vw) 90px}
 .b{display:inline-block;border:0;border-radius:24px;min-height:44px;padding:9px 18px;font-weight:700;background:var(--brand);color:var(--onbrand);text-decoration:none}
 .b.g{background:var(--soft);color:var(--ink)}.b.r{background:var(--badbg);color:var(--bad)}
@@ -34,15 +34,15 @@ label{display:block;font-weight:600;font-size:15px}label>input,label>select,labe
 .tag{display:inline-block;border-radius:12px;padding:1px 10px;font-size:13px;font-weight:700;white-space:nowrap;background:var(--soft)}
 .tag.ok{background:var(--okbg);color:var(--ok)}.tag.bad{background:var(--badbg);color:var(--bad)}.tag.wait{background:var(--waitbg);color:var(--wait)}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
-.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1.5px solid var(--line);margin:8px 0 18px}
-.tabs button{flex:none;background:none;border:0;border-bottom:4px solid transparent;padding:8px 13px;min-height:46px;font-weight:700;color:var(--mute)}
+.tabs{display:flex;gap:2px;overflow-x:auto;border-bottom:1.5px solid var(--line);margin:8px 0 18px;scrollbar-width:none}
+.tabs button{flex:none;background:none;border:0;border-bottom:4px solid transparent;padding:8px 12px;min-height:46px;font-weight:700;color:var(--mute)}
 .tabs [aria-current]{color:var(--ink);border-color:var(--brand)}
 .nums{display:flex;flex-wrap:wrap;gap:8px 34px;margin:14px 0}.nums b{display:block;font-size:27px;font-weight:800;line-height:1.15}
 .ag{display:grid;gap:0 6px;margin-top:14px}
 .dd{border:0;background:none;border-radius:12px;min-height:44px;margin-bottom:6px;font-weight:700;padding:4px}.dd[aria-pressed=true]{background:var(--soft)}
 .col{position:relative;background:repeating-linear-gradient(var(--line) 0 1px,transparent 1px 68px)}.col.no{background:var(--soft);border-radius:9px}.col.no>p{padding:12px}
 .ax{position:relative}.ax span{position:absolute;font-size:13px;color:var(--mute);transform:translateY(-3px)}
-.ci{position:absolute;left:0;right:0;border:0;border-radius:9px;text-align:left;padding:4px 9px;font-size:14px;line-height:1.25;overflow:hidden;background:var(--field);color:#fff;display:block}
+.ci{position:absolute;left:0;right:0;border:0;border-radius:9px;text-align:left;padding:4px 9px;font-size:14px;line-height:1.25;overflow:hidden;background:var(--field);color:#fff;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch}
 .ci b,.el{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ci.res{background:var(--waitbg);color:var(--wait);border:2px dashed currentColor}.ci.ok{background:var(--okbg);color:var(--ok)}.ci.bad{background:var(--badbg);color:var(--bad)}.ci.blo{background:var(--soft);color:var(--mute);border:1.5px solid var(--line)}
 .now{position:absolute;left:0;right:0;border-top:3px solid #e2334b;z-index:2;pointer-events:none}
@@ -80,7 +80,7 @@ var MS=["ene","feb","mar","abr","may","jun","jul","ago","set","oct","nov","dic"]
 var FR=[["todo","Cualquier hora"],["manana","Solo en la mañana"],["tarde","Solo en la tarde"]];
 var EST={"Confirmada":"","Atendida":"ok","Cancelada":"bad","No llegó":"bad"};
 var TB=[["agenda","Agenda"],["clientes","Clientes"],["espera","Espera"],["ajustes","Ajustes"]];
-var S=null,v="agenda",dia=null,q="",fil="todos",ocupado=false,enviar_=null;
+var S=null,v="agenda",dia=null,q="",fil="todos",ocupado=false;
 
 function E(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return"&#"+c.charCodeAt(0)+";"})}
 function C(n){return"₡"+String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,".")}
@@ -194,7 +194,7 @@ function pintar(nueva){if(!S)return;var t=document.querySelector(".tabs"),x=t?t.
   app.innerHTML='<header class="top"><h1>'+E(S.salon)+'</h1><div class="row"><button class="lk" data-a="recargar">Actualizar</button><a class="lk" href="/shared/login/logout.jsp">Salir</a></div></header><main><nav class="tabs" aria-label="Secciones">'+TB.map(function(b){return'<button data-a="tab" data-v="'+b[0]+'" '+(v===b[0]?'aria-current="page"':"")+">"+b[1]+(b[0]==="espera"&&n?' <span class="tag wait">'+n+"</span>":"")+"</button>"}).join("")+"</nav>"+V[v]()+"</main>";
   document.querySelector(".tabs").scrollLeft=x;if(nueva){scrollTo(0,0);app.querySelector("h2").focus({preventScroll:true})}}
 
-function abrir(h){dlg.innerHTML=h;var t=dlg.querySelector("h2");t.id="dt";dlg.setAttribute("aria-labelledby","dt");if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function abrir(h){document.body.appendChild(document.getElementById("toast"));dlg.innerHTML=h;var t=dlg.querySelector("h2");t.id="dt";dlg.setAttribute("aria-labelledby","dt");if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 var ERR='<p class="error" role="alert" hidden></p>',CX='<button type="button" class="b g" data-a="cerrar">Cerrar</button>';
 function pie(t){return ERR+'<div class="row"><button class="b" data-g>'+t+"</button>"+CX+"</div>"}
 function quien(){return'<label>Cliente<input name="nombre" list="lc" required maxlength="80" placeholder="Nombre existente o nuevo" autocomplete="off"></label><datalist id="lc">'+S.clientes.map(function(c){return'<option value="'+E(c.nombre+", "+tel(c.telefono))+'">'}).join("")+'</datalist><label>Teléfono<input name="telefono" type="tel" required placeholder="8 dígitos" autocomplete="off"></label>'}
@@ -218,7 +218,7 @@ var A={
     (co?'<div class="row"><button class="b g" data-a="mover" data-v="'+E(id)+'">Reprogramar</button><button class="b r" data-a="preguntar" data-v="'+E(id)+'">Cancelar cita</button></div>':"")+
     (!co&&c.estado!=="Cancelada"?'<div><button class="b g" data-g data-a="estado" data-v="'+E(id)+'|Confirmada">Corregir: volver a confirmada</button></div>':"")+
     '<div class="row">'+(k?'<button class="b g" data-a="cliente" data-v="'+E(k.id)+'">Ver cliente</button>':"")+CX+"</div></div>")},
-  preguntar:function(id){var c=por(S.citas,id);abrir('<div class="f"><h2>¿Cancelar esta cita?</h2><p>'+E(c.nombre)+", "+fl(c.fecha)+", "+hr(c.hora)+'. El campo queda libre. El sistema no le avisa a la clienta: escríbale usted.</p>'+ERR+'<div class="row"><button class="b r" data-g data-a="estado" data-v="'+E(id)+'|Cancelada">Sí, cancelar</button><button class="b g" data-a="cita" data-v="'+E(id)+'">No</button></div></div>')},
+  preguntar:function(id){var c=por(S.citas,id);abrir('<div class="f"><h2>¿Cancelar esta cita?</h2><p>'+E(c.nombre)+", "+fl(c.fecha)+", "+hr(c.hora)+'. El campo queda libre. El sistema no le avisa al cliente: escríbale usted.</p>'+ERR+'<div class="row"><button class="b r" data-g data-a="estado" data-v="'+E(id)+'|Cancelada">Sí, cancelar</button><button class="b g" data-a="cita" data-v="'+E(id)+'">No</button></div></div>')},
   estado:function(x){var a=x.split("|"),c=por(S.citas,a[0]);hacer({action:"estadoCita",id:a[0],estado:a[1]},{"Cancelada":"Cita cancelada","Atendida":"Cita atendida","No llegó":"Marcada como no llegó","Confirmada":"Cita confirmada de nuevo"}[a[1]],function(){
     if(a[1]!=="Cancelada")return;var n=S.espera.filter(function(e){return e.fecha===c.fecha&&e.libres.length})[0];if(n)toast("Cita cancelada. A "+n.nombre+" le sirve el campo: véalo en Espera.")})},
   bloquear:function(){abrir('<form class="f" data-f="bloquear"><h2>Bloquear horas</h2>'+fdia(dia)+'<label class="ck"><input type="checkbox" name="todo" data-todo>Todo el día</label><div class="pair"><label>Desde<input name="desde" type="time" required value="12:00"></label><label>Hasta<input name="hasta" type="time" required value="13:00"></label></div><label>Motivo, solo lo ve usted<input name="motivo" maxlength="80" placeholder="Almuerzo, cita médica"></label>'+pie("Bloquear")+"</form>")},
@@ -239,7 +239,7 @@ var A={
 function persona(f,b){var m=/^(.*), (\d{4}-\d{4})$/.exec(f.nombre.value.trim());b.nombre=m?m[1]:f.nombre.value.trim();b.telefono=digitos(f.telefono.value);return b}
 var F={
   nueva:function(f){if(!f.hora.value)return fallo("Elija un día con campo libre.");var d=f.fecha.value;hacer(persona(f,{action:"crearCita",servicio:f.servicio.value,fecha:d,hora:f.hora.value}),"Cita guardada",function(){dia=d;pintar()})},
-  mover:function(f){if(!f.hora.value)return fallo("Elija un día con campo libre.");var d=f.fecha.value;hacer({action:"moverCita",id:f.cita.value,fecha:d,hora:f.hora.value},"Cita reprogramada. Avísele a la clienta.",function(){dia=d;pintar()})},
+  mover:function(f){if(!f.hora.value)return fallo("Elija un día con campo libre.");var d=f.fecha.value;hacer({action:"moverCita",id:f.cita.value,fecha:d,hora:f.hora.value},"Cita reprogramada. Avísele al cliente.",function(){dia=d;pintar()})},
   bloquear:function(f){var d=f.fecha.value,t=f.todo.checked,a=t?"00:00":f.desde.value,z=t?"24:00":f.hasta.value;hacer({action:"bloquear",fecha:d,desde:t?"":a,hasta:t?"":z,motivo:f.motivo.value},"Horas bloqueadas",function(){dia=d;pintar();
     var n=S.citas.filter(function(c){return c.fecha===d&&c.estado==="Confirmada"&&c.hora<z&&H(M(c.hora)+c.duracion)>a}).length;if(n)toast("Horas bloqueadas. Ojo: ya había "+(n===1?"1 cita":n+" citas")+" en ese rato y no se "+(n===1?"canceló.":"cancelaron."))})},
   esperar:function(f){hacer(persona(f,{action:"esperar",servicio:f.servicio.value,fecha:f.fecha.value,franja:f.franja.value,avisos:f.avisos.checked}),"Agregada a la lista de espera")},
