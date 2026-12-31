@@ -57,6 +57,7 @@ td .lk{padding:0;min-height:32px;text-align:left;text-decoration:none}
 dialog{border:0;border-radius:22px;background:var(--bg);color:var(--ink);width:min(500px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:22px;overflow:auto}dialog::backdrop{background:#1d0f1acc}
 .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dia{display:grid;grid-template-columns:118px 1fr 1fr;gap:10px;align-items:center}
+@media(max-width:480px){.dia{grid-template-columns:1fr 1fr;margin-bottom:8px}.dia .ck{grid-column:1/-1}}
 .dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0;background:var(--soft);border-radius:16px;padding:14px 16px}.dl dt{color:var(--mute)}.dl dd{margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere}
 .wa{background:var(--okbg);border-radius:4px 16px 16px 16px;padding:11px 14px;font-size:15px;overflow-wrap:anywhere}
 .error{background:var(--badbg);color:var(--bad);font-weight:600;border-radius:12px;padding:10px 14px}
