@@ -18,7 +18,6 @@ h2{font-size:26px;font-weight:800}h3{font-size:18px}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--sun);outline-offset:2px}h2:focus{outline:none}
-.aviso{background:#2a0f24;color:#fff;font-size:14px;text-align:center;padding:8px 16px}
 .top{background:var(--field);color:#fff;padding:12px max(16px,3vw);display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center;justify-content:space-between}
 .top h1{font-size:20px;font-weight:800}.top a,.top button{color:#fff}@media(max-width:480px){.top h1{flex:1 1 0}.top .row{gap:4px 12px}}
 main{max-width:1240px;margin:0 auto;padding:4px max(16px,2vw) 90px}
@@ -71,7 +70,6 @@ dialog{border:0;border-radius:22px;background:var(--bg);color:var(--ink);width:m
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2a0f24;color:#fff;border:1px solid #cba9c2;border-radius:16px;padding:12px 20px;width:max-content;max-width:calc(100vw - 24px);z-index:9}
 @media(prefers-reduced-motion:reduce){*{animation-duration:4s!important}}
 </style></head><body>
-<div class="aviso">Versión de prueba. Use solo nombres y teléfonos inventados.</div>
 <div id="app"><main><div class="giro" role="status" aria-label="Cargando"></div></main></div>
 <dialog id="dlg"></dialog><div id="toast" role="status" hidden></div>
 <script>
@@ -84,7 +82,7 @@ var DS=["dom","lun","mar","mié","jue","vie","sáb"],DL=["domingo","lunes","mart
 var MS=["ene","feb","mar","abr","may","jun","jul","ago","set","oct","nov","dic"];
 var FR=[["todo","Cualquier hora"],["manana","Solo en la mañana"],["tarde","Solo en la tarde"]];
 var EST={"Confirmada":"","Atendida":"ok","Cancelada":"bad","No llegó":"bad"};
-var TB=[["agenda","Agenda"],["clientes","Clientes"],["espera","Espera"],["finanzas","Finanzas"],["ajustes","Ajustes"]];
+var TB=[["agenda","Agenda"],["clientes","Clientes"],["espera","Espera"],["avisos","Avisos"],["finanzas","Finanzas"],["ajustes","Ajustes"]];
 var MED=["SINPE Móvil","Efectivo","Tarjeta"],PER=[["hoy","Hoy"],["semana","7 días"],["mes","Este mes"],["anterior","Mes pasado"]],ESP={"Por verificar":"wait","Verificado":"ok","No llegó":"bad","Anulado":"bad"},TOPE=2000000;
 // Si la plataforma falla antes de responder, estas no se repiten solas: podrían quedar dos veces.
 var UNA=["ingreso","costo","fijo"];
@@ -187,6 +185,15 @@ espera:function(){var u="",l=S.espera.slice().sort(function(a,b){return a.fecha.
     '<span class="row">'+(av?'<button class="b" data-g data-a="aceptar" data-v="'+E(e.id)+'">Aceptó</button><button class="b g" data-a="mensaje" data-v="'+E(e.id)+'">Ver mensaje</button><button class="b g" data-g data-a="pasar" data-v="'+E(e.id)+'">No lo quiso</button>':
     (e.libres.length?'<button class="b" data-a="avisar" data-v="'+E(e.id)+'">Avisar</button>':"")+'<button class="b g" data-g data-a="pasar" data-v="'+E(e.id)+'">Quitar</button>')+"</span></div>"}).join("")||'<p style="padding:18px 0">Nadie está esperando campo.</p>')},
 
+avisos:function(){var man=mas(S.hoy,1),n=0;while(!horario(man)&&n++<7&&!S.citas.some(function(c){return c.fecha===man&&c.estado==="Confirmada"}))man=mas(man,1);
+  function ficha(t){return S.clientes.filter(function(c){return c.telefono===t})[0]||{}}
+  function fila(k,nom,t,det,si,txt,no){var ya=vio(k);return'<div class="it"><span><b>'+E(nom)+'</b><br><span class="mu">'+E(det)+"</span></span>"+(ya?'<span class="tag ok">WhatsApp abierto</span>':si?"":'<span class="tag wait">'+no+"</span>")+'<span class="row">'+(si?'<a class="b'+(ya?" g":"")+'" target="_blank" rel="noopener noreferrer" data-a="abierto" data-v="'+E(k)+'" href="https://wa.me/506'+E(t)+"?text="+encodeURIComponent(txt)+'">'+(ya?"Abrir otra vez":"Abrir WhatsApp")+"</a>":'<a class="b g" href="tel:+506'+E(t)+'">Llamar al '+E(tel(t))+"</a>")+"</span></div>"}
+  function dia_(d,tit){var l=S.citas.filter(function(c){return c.fecha===d&&c.estado==="Confirmada"&&!empezo(c)}).sort(function(a,b){return a.hora.localeCompare(b.hora)});
+    return'<h3 style="margin-top:24px">'+tit+"</h3>"+(l.map(function(c){return fila("r|"+c.id,c.nombre,c.telefono,hr(c.hora)+", "+c.servicio,ficha(c.telefono).avisos,"Hola "+primer(c.nombre)+", le recordamos su cita en "+S.salon+" "+(d===S.hoy?"hoy":"el "+fl(d))+" a las "+hr(c.hora)+" para "+c.servicio+". Si no puede venir, avísenos, por favor.","Sin permiso de WhatsApp")}).join("")||'<p class="mu">No hay citas por recordar.</p>')}
+  var ret=S.clientes.map(function(c){return{c:c,u:visitas(c.telefono)[0]}}).filter(function(x){return x.c.promos&&x.u&&x.u.fecha<=mas(S.hoy,-21)&&!proxima(x.c.telefono)}).sort(function(a,b){return b.u.fecha.localeCompare(a.u.fecha)});
+  return'<h2 tabindex="-1">Avisos por WhatsApp</h2><p style="max-width:64ch;margin-top:6px">El sistema no envía nada solo. Al tocar el botón se abre WhatsApp con el mensaje escrito; usted lo revisa y lo envía.</p>'+dia_(S.hoy,"Hoy")+dia_(man,May(fl(man)))+
+  '<h3 style="margin-top:24px">Invitar a volver</h3><p class="mu">Clientes con 3 semanas o más desde su última visita, sin cita próxima, que aceptaron promociones.</p>'+(ret.map(function(x){return fila("v|"+x.c.id+"|"+x.u.fecha,x.c.nombre,x.c.telefono,"Última vez: "+fd(x.u.fecha)+", "+x.u.servicio,true,"Hola "+primer(x.c.nombre)+", ya pasaron unas semanas desde su última cita en "+S.salon+". Si quiere un retoque, puede agendar aquí: "+APP,"")}).join("")||'<p class="mu">Nadie por ahora.</p>')},
+
 finanzas:function(){var top='<div class="row sp"><h2 tabindex="-1">Finanzas</h2><div class="row"><button class="b g" data-a="costo">Agregar costo</button><button class="b" data-a="ingreso">Otro ingreso</button></div></div><div class="seg" role="group" aria-label="Período">'+PER.map(function(p){return'<button class="b g" data-a="periodo" data-v="'+p[0]+'" aria-pressed="'+(p[0]===per)+'">'+p[1]+"</button>"}).join("")+"</div>";
   if(!FI)return top+'<div class="giro" role="status" aria-label="Cargando"></div>';
   if(FI.error)return top+"<p>"+E(FI.error)+'</p><button class="b" data-a="periodo" data-v="'+per+'" style="margin-top:12px">Intentar de nuevo</button>';
@@ -211,6 +218,9 @@ ajustes:function(){var N=["Lunes","Martes","Miércoles","Jueves","Viernes","Sáb
   '<div><div class="row sp"><h3>Servicios y precios</h3><button class="lk" data-a="servicio">Agregar</button></div>'+S.servicios.map(function(s){return'<button class="it" data-a="servicio" data-v="'+E(s.id)+'"><span>'+E(s.nombre)+'<br><span class="mu">'+s.duracion+" min"+(s.activo?"":", oculto")+"</span></span><b>"+C(s.precio)+"</b></button>"}).join("")+
   '<h3 style="margin-top:26px">Enlace para sus clientes</h3><p style="overflow-wrap:anywhere"><a class="lk" href="/" target="_blank" rel="noopener">'+E(location.host)+"</a></p></div></div>"}
 };
+// Solo recuerda en este aparato qué mensajes se abrieron. BlueStep no sabe si se enviaron.
+function vistos(){try{return JSON.parse(localStorage.getItem("salon-avisos"))||{}}catch(e){return{}}}
+function vio(k){return!!vistos()[k]}
 function visitas(t){return S.citas.filter(function(c){return c.telefono===t&&c.estado==="Atendida"}).sort(function(a,b){return(b.fecha+b.hora).localeCompare(a.fecha+a.hora)})}
 function proxima(t){return S.citas.filter(function(c){return c.telefono===t&&c.estado==="Confirmada"&&!empezo(c)}).sort(function(a,b){return(a.fecha+a.hora).localeCompare(b.fecha+b.hora)})[0]}
 function lista(){var b=llano(q.trim()),n=digitos(q),lim=mas(S.hoy,-28);
@@ -265,6 +275,7 @@ var A={
     abrir('<form class="f" data-f="cliente"><h2>'+(id?E(c.nombre):"Agregar cliente")+'</h2><input type="hidden" name="id" value="'+E(id||"")+'">'+(id?"<p>"+(l[0]?"Última vez: <b>"+fl(l[0].fecha)+"</b>, "+E(l[0].servicio):"Todavía no tiene visitas.")+(p?"<br>Próxima cita: <b>"+fl(p.fecha)+", "+hr(p.hora)+"</b>":"")+"</p>":"")+
     '<label>Nombre<input name="nombre" required maxlength="80" value="'+E(c.nombre)+'"></label><label>Teléfono<input name="telefono" type="tel" required value="'+E(tel(c.telefono))+'"></label><label>Preferencias<textarea name="preferencias" maxlength="1000" placeholder="Forma, largo, colores favoritos">'+E(c.preferencias)+'</textarea></label><p class="mu">No anote datos de salud.</p><label class="ck"><input type="checkbox" name="avisos" '+(c.avisos?"checked":"")+'>Autorizó recordatorios por WhatsApp</label><label class="ck"><input type="checkbox" name="promos" '+(c.promos?"checked":"")+">Autorizó promociones</label>"+pie("Guardar")+
     (l.length?"<div><h3>Visitas</h3>"+l.slice(0,8).map(function(x){return'<div class="it"><span>'+fd(x.fecha)+", "+E(x.servicio)+"</span><b>"+C(x.precio)+"</b></div>"}).join("")+"</div>":"")+"</form>")},
+  abierto:function(k){var l=vistos(),n={};Object.keys(l).forEach(function(x){if(l[x]>Date.now()-60*864e5)n[x]=l[x]});n[k]=Date.now();try{localStorage.setItem("salon-avisos",JSON.stringify(n))}catch(e){}setTimeout(function(){if(v==="avisos"&&!dlg.open)pintar()},400)},
   periodo:function(x){per=x;verFin()},
   cobrar:function(id){var c=por(S.citas,id),fa=Math.max(0,c.precio-c.cobrado);abrir('<form class="f" data-f="cobrar"><h2>Cobrar a '+E(primer(c.nombre))+"</h2><p>"+E(c.servicio)+", "+fl(c.fecha)+(c.cobrado?". Ya pagó "+C(c.cobrado)+".":"")+'</p><input type="hidden" name="id" value="'+E(id)+'"><div class="pair"><label>Precio final<input name="precio" type="number" min="1" step="1" required value="'+c.precio+'" data-pre="'+c.cobrado+'"></label><label>Recibe ahora<input name="monto" type="number" min="1" step="1" required value="'+fa+'"></label></div><p class="mu">Si recibe menos, el resto queda por cobrar.</p>'+medios()+fpago(c.fecha)+pie("Guardar cobro")+"</form>")},
   ingreso:function(){abrir('<form class="f" data-f="ingreso"><h2>Otro ingreso</h2><label>Concepto<input name="concepto" required minlength="2" maxlength="80" placeholder="Venta de esmalte"></label><label>Monto en colones<input name="monto" type="number" min="1" step="1" required></label>'+medios()+fpago("")+pie("Guardar")+"</form>")},

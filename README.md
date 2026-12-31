@@ -20,6 +20,6 @@ Página para agendar citas desde el teléfono, sin iniciar sesión. La sirve un 
 | Index Path | `index.html` |
 
 `panel.html` es el panel de la dueña (`/spa/panel.html`). Pide sesión de BlueStep y usa el endpoint `/b/salon-panel`.
-Incluye agenda, clientes, lista de espera, cobros, finanzas y ajustes. Un SINPE cuenta como ingreso cuando la dueña confirma el depósito.
+Incluye agenda, clientes, lista de espera, avisos por WhatsApp que envía la dueña, cobros, finanzas y ajustes. Un SINPE cuenta como ingreso cuando la dueña confirma el depósito.
 
 El repositorio es público, así que el Git Site no necesita token.
