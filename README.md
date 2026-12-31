@@ -19,4 +19,6 @@ Página para agendar citas desde el teléfono, sin iniciar sesión. La sirve un 
 | Git Ref | `main` |
 | Index Path | `index.html` |
 
+`panel.html` es el panel de la dueña (`/spa/panel.html`). Pide sesión de BlueStep y usa el endpoint `/b/salon-panel`.
+
 El repositorio es público, así que el Git Site no necesita token.
